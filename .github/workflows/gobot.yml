@@ -106,9 +106,9 @@ jobs:
             platform_dir = (platform == "Windows Desktop") ? "Windows" :
                            (platform == "Linux/X11") ? "Linux" : platform
             n = split(path, arr, "/")
-            split(arr[n], file_parts, ".")
-            printf "%s{\"target\":\"%s\",\"dir\":\"%s\",\"file\":\"%s\",\"ext\":\"%s\"}",
-                   (first ? "" : ","), platform, platform_dir, file_parts[1], file_parts[2]
+            file = arr[n]
+            printf "%s{\"target\":\"%s\",\"dir\":\"%s\",\"file\":\"%s\"}",
+                   (first ? "" : ","), platform, platform_dir, file
             first=0
           }
           END { print "]" }' export_presets.cfg)
@@ -201,7 +201,7 @@ jobs:
       - name: Export
         run: |
           mkdir -p "build/${{ matrix.dir }}"
-          ./godot --headless --verbose --export-release "${{ matrix.target }}" "build/${{ matrix.dir }}/${{ matrix.file }}.${{ matrix.ext }}"
+          ./godot --headless --verbose --export-release "${{ matrix.target }}" "build/${{ matrix.dir }}/${{ matrix.file }}"
 
       - name: Delete
         if: needs.Setup.outputs.modified == 'true'
