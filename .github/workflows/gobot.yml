@@ -48,6 +48,13 @@ jobs:
           REPO_NAME: ${{ env.REPO_NAME }}
           IMPLY_PLATFORM: ${{ env.IMPLY_PLATFORM }}
         run: |
+          # validate version format early (used in cache keys and download URLs)
+          if ! [[ "${GODOT_VERSION}" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
+            echo "> [!CAUTION]" >> $GITHUB_STEP_SUMMARY
+            echo "> Invalid version format: \`${GODOT_VERSION}\`." >> $GITHUB_STEP_SUMMARY
+            exit 2
+          fi
+
           # error if presets file missing/empty, or input malformed
           if [ ! -f export_presets.cfg ] || [ ! -s export_presets.cfg ]; then
             if [ -n "${IMPLY_PLATFORM}" ]; then
@@ -85,10 +92,6 @@ jobs:
               echo "> \`export_presets.cfg\` is missing or empty. Set \`imply-platform\` (e.g. \`Web\`) to generate a minimal preset and continue." >> $GITHUB_STEP_SUMMARY
               exit 1
             fi
-          elif ! [[ "${GODOT_VERSION}" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
-            echo "> [!CAUTION]" >> $GITHUB_STEP_SUMMARY
-            echo "> Invalid version format: \`${GODOT_VERSION}\`." >> $GITHUB_STEP_SUMMARY
-            exit 2
           fi
 
           # generate dynamic build matrix based on presets file
