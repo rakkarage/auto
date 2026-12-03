@@ -164,15 +164,35 @@ jobs:
           path: |
             ./godot
             ~/.local/share/godot/export_templates/${{ env.GODOT_VERSION }}.stable
-          key: ${{ runner.os }}_Godot_${{ env.GODOT_VERSION }}
+          key: ${{ runner.os }}_Godot_${{ env.GODOT_VERSION }}_v1
 
       - name: Cache Godot
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
-          curl -L -o godot.zip https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip
-          unzip -q godot.zip && mv Godot_v${GODOT_VERSION}-stable_linux.x86_64 godot && chmod +x godot
-          curl -L -o templates.tpz https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz
-          mkdir -p ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable && unzip -q templates.tpz && mv templates/* ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          set -euo pipefail
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          editor="Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          templates="Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+
+          curl -fsSL --retry 3 --retry-delay 5 -o SHA512-SUMS.txt "$base/SHA512-SUMS.txt"
+          curl -fsSL --retry 3 --retry-delay 5 -o "$editor" "$base/$editor"
+          curl -fsSL --retry 3 --retry-delay 5 -o "$templates" "$base/$templates"
+
+          grep -F "$editor" SHA512-SUMS.txt > checksums.txt
+          grep -F "$templates" SHA512-SUMS.txt >> checksums.txt
+          [ "$(wc -l < checksums.txt)" -eq 2 ] || { echo "::error::Missing expected checksums in SHA512-SUMS.txt"; exit 1; }
+          sha512sum -c checksums.txt
+
+          unzip -tq "$editor"
+          unzip -tq "$templates"
+
+          unzip -q "$editor"
+          mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" godot
+          chmod +x godot
+
+          mkdir -p "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          unzip -q "$templates"
+          mv templates/* "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/"
 
   Build: # Export the project for each target platform concurrently.
     needs: [Setup]
@@ -200,7 +220,7 @@ jobs:
           path: |
             ./godot
             ~/.local/share/godot/export_templates/${{ env.GODOT_VERSION }}.stable
-          key: ${{ runner.os }}_Godot_${{ env.GODOT_VERSION }}
+          key: ${{ runner.os }}_Godot_${{ env.GODOT_VERSION }}_v1
 
       - name: Import
         run: ./godot --headless --verbose --editor --quit
