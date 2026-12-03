@@ -50,16 +50,16 @@ jobs:
         run: |
           # validate version format early (used in cache keys and download URLs)
           if ! [[ "${GODOT_VERSION}" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
-            echo "> [!CAUTION]" >> $GITHUB_STEP_SUMMARY
-            echo "> Invalid version format: \`${GODOT_VERSION}\`." >> $GITHUB_STEP_SUMMARY
+            echo "> [!CAUTION]" >> "$GITHUB_STEP_SUMMARY"
+            echo "> Invalid version format: \`${GODOT_VERSION}\`." >> "$GITHUB_STEP_SUMMARY"
             exit 2
           fi
 
           # error if presets file missing/empty, or input malformed
           if [ ! -f export_presets.cfg ] || [ ! -s export_presets.cfg ]; then
             if [ -n "${IMPLY_PLATFORM}" ]; then
-              echo "> [!WARNING]" >> $GITHUB_STEP_SUMMARY
-              echo "> \`export_presets.cfg\` is missing or empty. Implying platform \`${IMPLY_PLATFORM}\` with a minimal generated preset." >> $GITHUB_STEP_SUMMARY
+              echo "> [!WARNING]" >> "$GITHUB_STEP_SUMMARY"
+              echo "> \`export_presets.cfg\` is missing or empty. Implying platform \`${IMPLY_PLATFORM}\` with a minimal generated preset (default export options only; review \`export_presets.cfg\` for project-specific settings)." >> "$GITHUB_STEP_SUMMARY"
               case "${IMPLY_PLATFORM}" in
                 "Web")
                   export_path="index.html"
@@ -86,10 +86,10 @@ jobs:
                 "export_path=\"${export_path}\"" \
                 '' \
                 '[preset.0.options]' > export_presets.cfg
-              echo "modified=true" >> $GITHUB_OUTPUT
+              echo "modified=true" >> "$GITHUB_OUTPUT"
             else
-              echo "> [!CAUTION]" >> $GITHUB_STEP_SUMMARY
-              echo "> \`export_presets.cfg\` is missing or empty. Set \`imply-platform\` (e.g. \`Web\`) to generate a minimal preset and continue." >> $GITHUB_STEP_SUMMARY
+              echo "> [!CAUTION]" >> "$GITHUB_STEP_SUMMARY"
+              echo "> \`export_presets.cfg\` is missing or empty. Set \`imply-platform\` (e.g. \`Web\`) to generate a minimal preset and continue." >> "$GITHUB_STEP_SUMMARY"
               exit 1
             fi
           fi
@@ -118,40 +118,42 @@ jobs:
 
           unknown_platforms=$(echo "$awk_output" | jq -r '.[] | .target | select(. != "Linux" and . != "Linux/X11" and . != "Windows Desktop" and . != "macOS" and . != "Web")' | sort -u)
           if [ -n "$unknown_platforms" ]; then
-            echo "> [!CAUTION]" >> $GITHUB_STEP_SUMMARY
-            echo "> Unknown export platform(s): $(echo "$unknown_platforms" | sed 's/^/`/; s/$/`/' | paste -sd, - | sed 's/,/, /g'). Supported: \`Linux\`, \`Linux/X11\`, \`Windows Desktop\`, \`macOS\`, \`Web\`." >> $GITHUB_STEP_SUMMARY
+            echo "> [!CAUTION]" >> "$GITHUB_STEP_SUMMARY"
+            echo "> Unknown export platform(s): $(echo "$unknown_platforms" | sed 's/^/`/; s/$/`/' | paste -sd, - | sed 's/,/, /g'). Supported: \`Linux\`, \`Linux/X11\`, \`Windows Desktop\`, \`macOS\`, \`Web\`." >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
 
           linux_found=$(echo "$awk_output" | jq 'any(.target == "Linux")')
           linux_x11_found=$(echo "$awk_output" | jq 'any(.target == "Linux/X11")')
           if [[ "$(echo "$awk_output" | jq 'any(.target == "Web")')" == "true" ]]; then
-            echo "web=true" >> $GITHUB_OUTPUT
+            echo "web=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "web=false" >> "$GITHUB_OUTPUT"
           fi
 
           # warn if version < 4.3 and Linux/X11 not found but Linux found, and make it work
           if [[ "$(printf '%s\n' "${GODOT_VERSION}" "4.3" | sort -V | head -n1)" != "4.3" && "$linux_found" == "true" && "$linux_x11_found" == "false" ]]; then
-              echo "> [!NOTE]" >> $GITHUB_STEP_SUMMARY
-              echo "> \`Linux\` found and \`Linux/X11\` missing. Changed to \`Linux/X11\` for Godot < 4.3." >> $GITHUB_STEP_SUMMARY
+              echo "> [!NOTE]" >> "$GITHUB_STEP_SUMMARY"
+              echo "> \`Linux\` found and \`Linux/X11\` missing. Changed to \`Linux/X11\` for Godot < 4.3." >> "$GITHUB_STEP_SUMMARY"
               awk_output=$(echo "$awk_output" | jq -c 'map(if .target == "Linux" then .target = "Linux/X11" else . end)')
               sed -i -e 's/name="Linux"/name="Linux\/X11"/g' -e 's/platform="Linux"/platform="Linux\/X11"/g' export_presets.cfg
-              echo "modified=true" >> $GITHUB_OUTPUT
+              echo "modified=true" >> "$GITHUB_OUTPUT"
           fi
 
           # warn if version >= 4.3 and Linux not found but Linux/X11 found, and make it work
           if [[ "$(printf '%s\n' "${GODOT_VERSION}" "4.3" | sort -V | head -n1)" == "4.3" && "$linux_found" == "false" && "$linux_x11_found" == "true" ]]; then
-              echo "> [!NOTE]" >> $GITHUB_STEP_SUMMARY
-              echo "> \`Linux/X11\` found and \`Linux\` missing. Changed to \`Linux\` for Godot >= 4.3." >> $GITHUB_STEP_SUMMARY
+              echo "> [!NOTE]" >> "$GITHUB_STEP_SUMMARY"
+              echo "> \`Linux/X11\` found and \`Linux\` missing. Changed to \`Linux\` for Godot >= 4.3." >> "$GITHUB_STEP_SUMMARY"
               awk_output=$(echo "$awk_output" | jq -c 'map(if .target == "Linux/X11" then .target = "Linux" else . end)')
               sed -i -e 's/name="Linux\/X11"/name="Linux"/g' -e 's/platform="Linux\/X11"/platform="Linux"/g' export_presets.cfg
-              echo "modified=true" >> $GITHUB_OUTPUT
+              echo "modified=true" >> "$GITHUB_OUTPUT"
           fi
 
-          echo "### Gobot" >> $GITHUB_STEP_SUMMARY
-          echo "> [!TIP]" >> $GITHUB_STEP_SUMMARY
-          echo "> Building \`${GODOT_VERSION}\` for: $(echo "$awk_output" | jq -r 'map(.target) | join(", ")')" >> $GITHUB_STEP_SUMMARY
+          echo "### Gobot" >> "$GITHUB_STEP_SUMMARY"
+          echo "> [!TIP]" >> "$GITHUB_STEP_SUMMARY"
+          echo "> Building \`${GODOT_VERSION}\` for: $(echo "$awk_output" | jq -r 'map(.target) | join(", ")')" >> "$GITHUB_STEP_SUMMARY"
 
-          echo "matrix=$awk_output" >> $GITHUB_OUTPUT
+          echo "matrix=$awk_output" >> "$GITHUB_OUTPUT"
 
       - name: Upload
         if: steps.parse.outputs.modified == 'true'
@@ -291,5 +293,5 @@ jobs:
 
       - name: Display
         run: |
-          echo "> [!TIP]" >> $GITHUB_STEP_SUMMARY
-          echo "> Deployed to: [${{ steps.deploy.outputs.page_url }}](${{ steps.deploy.outputs.page_url }})" >> $GITHUB_STEP_SUMMARY
+          echo "> [!TIP]" >> "$GITHUB_STEP_SUMMARY"
+          echo "> Deployed to: [${{ steps.deploy.outputs.page_url }}](${{ steps.deploy.outputs.page_url }})" >> "$GITHUB_STEP_SUMMARY"

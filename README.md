@@ -4,7 +4,7 @@ This workflow is designed to automate the process of building and deploying Godo
 
 ## Features
 
-- Caches Godot and templates, so only downloads once.
+- Caches verified Godot and export templates, so only downloads once.
 - Parses build settings from `export_presets.cfg` to generates a custom strategy matrix to run all builds concurrently.
   - Do not need to set file names or paths just have the platform present in the file.
   - Will use your file and extension names if set. Except web which will use `index.html` to deploy correctly.
@@ -28,9 +28,11 @@ This workflow is designed to automate the process of building and deploying Godo
 ## Jobs
 
 - **Setup**
-  - Analyze input to generate a dynamic build matrix, and Cache Godot and Export Templates.
+  - Analyze input to generate a dynamic build matrix, and cache verified Godot and export templates.
 - **Build**
   - Export the project for each target platform concurrently.
+- **Cleanup**
+  - Delete the temporary export preset artifact after builds finish.
 - **Deploy**
   - Deploy web build to Pages after optionally deleting old Pages deployments.
 
@@ -68,12 +70,15 @@ on:
         description: Delete Old Pages
         default: false
         type: boolean
+
 permissions:
   pages: write
   id-token: write
   deployments: write
+
 jobs:
   Gobot:
+    # https://github.com/rakkarage/auto/blob/v1/.github/workflows/gobot.yml
     uses: rakkarage/auto/.github/workflows/gobot.yml@v1
     with:
       godot-version: ${{ inputs.godot-version }}
