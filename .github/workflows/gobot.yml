@@ -31,6 +31,9 @@ env:
 jobs:
   Setup: # Analyze input to generate a dynamic build matrix, and cache Godot and Export Templates.
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write
     outputs:
       matrix: ${{ steps.parse.outputs.matrix }}
       modified: ${{ steps.parse.outputs.modified }}
@@ -97,8 +100,8 @@ jobs:
           # generate dynamic build matrix based on presets file
           awk_output=$(awk -F= -v repo_name="${REPO_NAME}" '
           BEGIN { printf "["; first=1 }
-          /^\s*platform/ { platform=$2; gsub(/^"|"$/, "", platform) }
-          /^\s*export_path/ {
+          /^\s*platform\s*=/ { platform=$2; gsub(/^"|"$/, "", platform) }
+          /^\s*export_path\s*=/ {
             path=$2; gsub(/^"|"$/, "", path)
             if (path == "") {
               path = (platform == "Linux") || (platform == "Linux/X11") ? repo_name ".x86_64" :
@@ -183,8 +186,8 @@ jobs:
           curl -fsSL --retry 3 --retry-delay 5 -o "$editor" "$base/$editor"
           curl -fsSL --retry 3 --retry-delay 5 -o "$templates" "$base/$templates"
 
-          grep -F "$editor" SHA512-SUMS.txt > checksums.txt
-          grep -F "$templates" SHA512-SUMS.txt >> checksums.txt
+          awk -v f="$editor" '$2 == f || $2 == "*" f' SHA512-SUMS.txt > checksums.txt
+          awk -v f="$templates" '$2 == f || $2 == "*" f' SHA512-SUMS.txt >> checksums.txt
           [ "$(wc -l < checksums.txt)" -eq 2 ] || { echo "::error::Missing expected checksums in SHA512-SUMS.txt"; exit 1; }
           sha512sum -c checksums.txt
 
@@ -202,6 +205,9 @@ jobs:
   Build: # Export the project for each target platform concurrently.
     needs: [Setup]
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     strategy:
       matrix:
         include: ${{ fromJson(needs.Setup.outputs.matrix) }}
@@ -227,6 +233,13 @@ jobs:
             ~/.local/share/godot/export_templates/${{ env.GODOT_VERSION }}.stable
           key: ${{ runner.os }}_Godot_${{ env.GODOT_VERSION }}_v1
 
+      - name: Verify cache
+        run: |
+          if [ ! -x ./godot ] || [ ! -d "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable" ]; then
+            echo "::error::Godot cache miss - ./godot or export templates missing. Re-run the workflow to warm the cache."
+            exit 1
+          fi
+
       - name: Import
         run: ./godot --headless --verbose --editor --quit
 
@@ -251,7 +264,7 @@ jobs:
 
   Cleanup: # Delete temporary export preset artifact after all builds finish.
     needs: [Setup, Build]
-    if: always() && needs.Setup.outputs.modified == 'true'
+    if: always() && needs.Setup.result == 'success' && needs.Setup.outputs.modified == 'true'
     runs-on: ubuntu-latest
     permissions:
       actions: write
