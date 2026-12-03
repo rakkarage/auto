@@ -18,6 +18,16 @@ This workflow is designed to automate the process of building and deploying Godo
 
 ## Workflow Overview
 
+Setup parses `export_presets.cfg` and generates a build matrix entry for each preset:
+
+| `target` | `dir` | `file` |
+| --- | --- | --- |
+| `Windows Desktop` | `Windows` | `MyGame.exe` |
+| `Linux` | `Linux` | `MyGame.x86_64` |
+| `Web` | `Web` | `index.html` |
+
+Build runs one job per entry and exports to `build/<dir>/<file>`.
+
 ## Inputs
 
 - `godot-version`: Godot version to build with (default: `4.7`).
