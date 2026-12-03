@@ -203,12 +203,6 @@ jobs:
           mkdir -p "build/${{ matrix.dir }}"
           ./godot --headless --verbose --export-release "${{ matrix.target }}" "build/${{ matrix.dir }}/${{ matrix.file }}"
 
-      - name: Delete
-        if: needs.Setup.outputs.modified == 'true'
-        uses: geekyeggo/delete-artifact@v6
-        with:
-          name: export_presets
-
       - name: Upload Web
         if: matrix.target == 'Web'
         uses: actions/upload-pages-artifact@v5
@@ -222,6 +216,18 @@ jobs:
         with:
           name: ${{ env.REPO_NAME }}_${{ matrix.dir }}_Godot_${{ env.GODOT_VERSION }}
           path: build/${{ matrix.dir }}
+
+  Cleanup: # Delete temporary export preset artifact after all builds finish.
+    needs: [Setup, Build]
+    if: always() && needs.Setup.outputs.modified == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Delete
+        uses: geekyeggo/delete-artifact@v6
+        with:
+          name: export_presets
 
   Deploy: # Deploy web build to Pages after optionally deleting old Pages deployments.
     needs: [Setup, Build]
