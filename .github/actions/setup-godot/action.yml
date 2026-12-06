@@ -13,19 +13,8 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: Cache
-      id: godot-cache
-      if: inputs.cache-mode == 'save'
-      uses: actions/cache@v6
-      with:
-        path: |
-          ./godot
-          ~/.local/share/godot/export_templates/${{ inputs.godot-version }}.stable
-        key: ${{ runner.os }}_Godot_${{ inputs.godot-version }}_v2
-
     - name: Restore cache
-      id: godot-cache
-      if: inputs.cache-mode == 'restore'
+      id: godot-cache-restore
       uses: actions/cache/restore@v6
       with:
         path: |
@@ -34,7 +23,7 @@ runs:
         key: ${{ runner.os }}_Godot_${{ inputs.godot-version }}_v2
 
     - name: Download Godot
-      if: steps.godot-cache.outputs.cache-hit != 'true'
+      if: steps.godot-cache-restore.outputs.cache-hit != 'true'
       shell: bash
       env:
         GODOT_VERSION: ${{ inputs.godot-version }}
@@ -70,3 +59,13 @@ runs:
           'templates/version.txt'
         mv templates/* "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/"
         rmdir templates
+
+    - name: Save cache
+      id: godot-cache-save
+      if: inputs.cache-mode == 'save' && steps.godot-cache-restore.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: |
+          ./godot
+          ~/.local/share/godot/export_templates/${{ inputs.godot-version }}.stable
+        key: ${{ runner.os }}_Godot_${{ inputs.godot-version }}_v2
