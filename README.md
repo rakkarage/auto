@@ -113,6 +113,19 @@ Build runs one job per entry and exports to `build/<dir>/<file>`.
 - `gobot.yml`: the reusable (**called**) workflow. Keep it here or copy it anywhere.
 - `gobot-go.yml`: an example caller workflow you can copy into your project's `.github/workflows/`.
 
+## Setup Godot action
+
+This repo also includes a composite action that downloads, verifies, and caches the Godot editor and export templates:
+
+```yaml
+- uses: rakkarage/auto/.github/actions/setup-godot@v1
+  with:
+    godot-version: '4.7'
+    cache-mode: restore-and-save
+```
+
+`cache-mode`: `restore-only` (default) or `restore-and-save`.
+
 ## Screenshots
 
 ![screenshot0](screenshot0.png)
