@@ -168,7 +168,7 @@ jobs:
         uses: rakkarage/auto/.github/actions/setup-godot@v1
         with:
           godot-version: ${{ env.GODOT_VERSION }}
-          cache-mode: restore-and-save
+          save-cache: "true"
 
   Build: # Export the project for each target platform concurrently.
     needs: [Setup]
@@ -196,7 +196,7 @@ jobs:
         uses: rakkarage/auto/.github/actions/setup-godot@v1
         with:
           godot-version: ${{ env.GODOT_VERSION }}
-          cache-mode: restore-only
+          save-cache: "false"
 
       - name: Import
         run: ./godot --headless --verbose --editor --quit

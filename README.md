@@ -121,10 +121,10 @@ This repo also includes a composite action that downloads, verifies, and caches 
 - uses: rakkarage/auto/.github/actions/setup-godot@v1
   with:
     godot-version: '4.7'
-    cache-mode: restore-and-save
+    save-cache: 'true'
 ```
 
-`cache-mode`: `restore-only` (default) or `restore-and-save`.
+`save-cache` defaults to `'false'` (restore only). Set `'true'` in the job that should warm the cache.
 
 ## Screenshots
 
