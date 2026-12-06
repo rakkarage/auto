@@ -100,6 +100,7 @@ jobs:
           # generate dynamic build matrix based on presets file
           awk_output=$(awk -F= -v repo_name="${REPO_NAME}" '
           BEGIN { printf "["; first=1 }
+          /^\s*name\s*=/ { preset=$2; gsub(/^"|"$/, "", preset) }
           /^\s*platform\s*=/ { platform=$2; gsub(/^"|"$/, "", platform) }
           /^\s*export_path\s*=/ {
             path=$2; gsub(/^"|"$/, "", path)
@@ -113,8 +114,8 @@ jobs:
                            (platform == "Linux/X11") ? "Linux" : platform
             n = split(path, arr, "/")
             file = arr[n]
-            printf "%s{\"target\":\"%s\",\"dir\":\"%s\",\"file\":\"%s\"}",
-                   (first ? "" : ","), platform, platform_dir, file
+            printf "%s{\"preset\":\"%s\",\"target\":\"%s\",\"dir\":\"%s\",\"file\":\"%s\"}",
+                   (first ? "" : ","), preset, platform, platform_dir, file
             first=0
           }
           END { print "]" }' export_presets.cfg)
@@ -138,7 +139,7 @@ jobs:
           if [[ "$(printf '%s\n' "${GODOT_VERSION}" "4.3" | sort -V | head -n1)" != "4.3" && "$linux_found" == "true" && "$linux_x11_found" == "false" ]]; then
               echo "> [!NOTE]" >> "$GITHUB_STEP_SUMMARY"
               echo "> \`Linux\` found and \`Linux/X11\` missing. Changed to \`Linux/X11\` for Godot < 4.3." >> "$GITHUB_STEP_SUMMARY"
-              awk_output=$(echo "$awk_output" | jq -c 'map(if .target == "Linux" then .target = "Linux/X11" else . end)')
+              awk_output=$(echo "$awk_output" | jq -c 'map(if .target == "Linux" then .preset = (if .preset == "Linux" then "Linux/X11" else .preset end) | .target = "Linux/X11" else . end)')
               sed -i -e 's/name="Linux"/name="Linux\/X11"/g' -e 's/platform="Linux"/platform="Linux\/X11"/g' export_presets.cfg
               echo "modified=true" >> "$GITHUB_OUTPUT"
           fi
@@ -147,7 +148,7 @@ jobs:
           if [[ "$(printf '%s\n' "${GODOT_VERSION}" "4.3" | sort -V | head -n1)" == "4.3" && "$linux_found" == "false" && "$linux_x11_found" == "true" ]]; then
               echo "> [!NOTE]" >> "$GITHUB_STEP_SUMMARY"
               echo "> \`Linux/X11\` found and \`Linux\` missing. Changed to \`Linux\` for Godot >= 4.3." >> "$GITHUB_STEP_SUMMARY"
-              awk_output=$(echo "$awk_output" | jq -c 'map(if .target == "Linux/X11" then .target = "Linux" else . end)')
+              awk_output=$(echo "$awk_output" | jq -c 'map(if .target == "Linux/X11" then .preset = (if .preset == "Linux/X11" then "Linux" else .preset end) | .target = "Linux" else . end)')
               sed -i -e 's/name="Linux\/X11"/name="Linux"/g' -e 's/platform="Linux\/X11"/platform="Linux"/g' export_presets.cfg
               echo "modified=true" >> "$GITHUB_OUTPUT"
           fi
@@ -246,7 +247,7 @@ jobs:
       - name: Export
         run: |
           mkdir -p "build/${{ matrix.dir }}"
-          ./godot --headless --verbose --export-release "${{ matrix.target }}" "build/${{ matrix.dir }}/${{ matrix.file }}"
+          ./godot --headless --verbose --export-release "${{ matrix.preset }}" "build/${{ matrix.dir }}/${{ matrix.file }}"
 
       - name: Upload Web
         if: matrix.target == 'Web'

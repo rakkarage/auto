@@ -9,6 +9,7 @@ This workflow is designed to automate the process of building and deploying Godo
   - Do not need to set file names or paths just have the platform present in the file.
   - Will use your file and extension names if set. Except web which will use `index.html` to deploy correctly.
   - If have wrong `Linux`/`Linux/X11` platform name for supplied version in `export_presets.cfg`, will rewrite it.
+  - Uses the export preset's `name` (as `preset`) for the export, so presets that were renamed (e.g. `name="Windows"` with platform `Windows Desktop`) still export correctly.
 - Deploys web artifact to the repository GitHub Pages environment.
   - Optionally deletes old repository GitHub Pages deployments.
   - This only really works with Godot >= 4.3 (and some 3.x versions for a while)
@@ -20,13 +21,15 @@ This workflow is designed to automate the process of building and deploying Godo
 
 Setup parses `export_presets.cfg` and generates a build matrix entry for each preset:
 
-| `target` | `dir` | `file` |
-| --- | --- | --- |
-| `Windows Desktop` | `Windows` | `MyGame.exe` |
-| `Linux` | `Linux` | `MyGame.x86_64` |
-| `Web` | `Web` | `index.html` |
+| `preset` | `target` | `dir` | `file` |
+| --- | --- | --- | --- |
+| `Windows` | `Windows Desktop` | `Windows` | `MyGame.exe` |
+| `Linux` | `Linux` | `Linux` | `MyGame.x86_64` |
+| `Web` | `Web` | `Web` | `index.html` |
 
-Build runs one job per entry and exports to `build/<dir>/<file>`.
+- `preset` is the export preset name (from the preset's `name` field) that `--export-release` matches against, while `target` is the platform the preset belongs to. Godot treats these as independent fields, so a preset renamed to e.g. `name="Windows"` (with platform `Windows Desktop`) exports via `--export-release "Windows"`.
+
+Build runs one job per entry and exports to `build/<dir>/<file>` with the preset name.
 
 ## Inputs
 
