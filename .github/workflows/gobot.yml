@@ -1,266 +1,266 @@
 name: Gobot
 on:
-    workflow_call:
-        inputs:
-            godot-version:
-                description: Godot Version
-                default: "4.7"
-                type: string
-            imply-platform:
-                description: Imply Platform
-                default: "Web"
-                type: string
-            environment:
-                description: Pages Environment
-                default: github-pages
-                type: string
-            delete-old-pages:
-                description: Delete Old Pages
-                default: false
-                type: boolean
+  workflow_call:
+    inputs:
+      godot-version:
+        description: Godot Version
+        default: "4.7"
+        type: string
+      imply-platform:
+        description: Imply Platform
+        default: "Web"
+        type: string
+      environment:
+        description: Pages Environment
+        default: github-pages
+        type: string
+      delete-old-pages:
+        description: Delete Old Pages
+        default: false
+        type: boolean
 
 concurrency:
-    group: gobot-${{ inputs.environment }}-${{ github.ref }}
-    cancel-in-progress: false
+  group: gobot-${{ inputs.environment }}-${{ github.ref }}
+  cancel-in-progress: false
 
 env:
-    GODOT_VERSION: ${{ inputs.godot-version }}
-    REPO_NAME: ${{ github.event.repository.name }}
-    IMPLY_PLATFORM: ${{ inputs.imply-platform }}
+  GODOT_VERSION: ${{ inputs.godot-version }}
+  REPO_NAME: ${{ github.event.repository.name }}
+  IMPLY_PLATFORM: ${{ inputs.imply-platform }}
 
 jobs:
-    Setup: # Analyze input to generate a dynamic build matrix, and cache Godot and Export Templates.
-        runs-on: ubuntu-latest
-        permissions:
-            contents: read
-            actions: read
-        outputs:
-            matrix: ${{ steps.parse.outputs.matrix }}
-            modified: ${{ steps.parse.outputs.modified }}
-            web: ${{ steps.parse.outputs.web }}
+  Setup: # Analyze input to generate a dynamic build matrix, and cache Godot and Export Templates.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      matrix: ${{ steps.parse.outputs.matrix }}
+      modified: ${{ steps.parse.outputs.modified }}
+      web: ${{ steps.parse.outputs.web }}
 
-        steps:
-            - name: Checkout
-              uses: actions/checkout@v7
-              with:
-                  submodules: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          submodules: true
 
-            - name: Parse
-              id: parse
-              run: |
-                  # validate version format early (used in cache keys and download URLs)
-                  if ! [[ "${GODOT_VERSION}" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
-                    echo "> [!CAUTION]" >> "$GITHUB_STEP_SUMMARY"
-                    echo "> Invalid version format: \`${GODOT_VERSION}\`." >> "$GITHUB_STEP_SUMMARY"
-                    exit 2
-                  fi
+      - name: Parse
+        id: parse
+        run: |
+          # validate version format early (used in cache keys and download URLs)
+          if ! [[ "${GODOT_VERSION}" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
+            echo "> [!CAUTION]" >> "$GITHUB_STEP_SUMMARY"
+            echo "> Invalid version format: \`${GODOT_VERSION}\`." >> "$GITHUB_STEP_SUMMARY"
+            exit 2
+          fi
 
-                  # error if presets file missing/empty, or input malformed
-                  if [ ! -f export_presets.cfg ] || [ ! -s export_presets.cfg ]; then
-                    if [ -n "${IMPLY_PLATFORM}" ]; then
-                      echo "> [!WARNING]" >> "$GITHUB_STEP_SUMMARY"
-                      echo "> \`export_presets.cfg\` is missing or empty. Implying platform \`${IMPLY_PLATFORM}\` with a minimal generated preset (default export options only; review \`export_presets.cfg\` for project-specific settings)." >> "$GITHUB_STEP_SUMMARY"
-                      case "${IMPLY_PLATFORM}" in
-                        "Web")
-                          export_path="index.html"
-                          ;;
-                        "Linux"|"Linux/X11")
-                          export_path="${REPO_NAME}.x86_64"
-                          ;;
-                        "Windows Desktop")
-                          export_path="${REPO_NAME}.exe"
-                          ;;
-                        "macOS")
-                          export_path="${REPO_NAME}.zip"
-                          ;;
-                        *)
-                          export_path="${REPO_NAME}"
-                          ;;
-                      esac
-                      printf '%s\n' \
-                        '[preset.0]' \
-                        '' \
-                        "name=\"${IMPLY_PLATFORM}\"" \
-                        "platform=\"${IMPLY_PLATFORM}\"" \
-                        'runnable=true' \
-                        "export_path=\"${export_path}\"" \
-                        '' \
-                        '[preset.0.options]' > export_presets.cfg
-                      echo "modified=true" >> "$GITHUB_OUTPUT"
-                    else
-                      echo "> [!CAUTION]" >> "$GITHUB_STEP_SUMMARY"
-                      echo "> \`export_presets.cfg\` is missing or empty. Set \`imply-platform\` (e.g. \`Web\`) to generate a minimal preset and continue." >> "$GITHUB_STEP_SUMMARY"
-                      exit 1
-                    fi
-                  fi
+          # error if presets file missing/empty, or input malformed
+          if [ ! -f export_presets.cfg ] || [ ! -s export_presets.cfg ]; then
+            if [ -n "${IMPLY_PLATFORM}" ]; then
+              echo "> [!WARNING]" >> "$GITHUB_STEP_SUMMARY"
+              echo "> \`export_presets.cfg\` is missing or empty. Implying platform \`${IMPLY_PLATFORM}\` with a minimal generated preset (default export options only; review \`export_presets.cfg\` for project-specific settings)." >> "$GITHUB_STEP_SUMMARY"
+              case "${IMPLY_PLATFORM}" in
+                "Web")
+                  export_path="index.html"
+                  ;;
+                "Linux"|"Linux/X11")
+                  export_path="${REPO_NAME}.x86_64"
+                  ;;
+                "Windows Desktop")
+                  export_path="${REPO_NAME}.exe"
+                  ;;
+                "macOS")
+                  export_path="${REPO_NAME}.zip"
+                  ;;
+                *)
+                  export_path="${REPO_NAME}"
+                  ;;
+              esac
+              printf '%s\n' \
+                '[preset.0]' \
+                '' \
+                "name=\"${IMPLY_PLATFORM}\"" \
+                "platform=\"${IMPLY_PLATFORM}\"" \
+                'runnable=true' \
+                "export_path=\"${export_path}\"" \
+                '' \
+                '[preset.0.options]' > export_presets.cfg
+              echo "modified=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "> [!CAUTION]" >> "$GITHUB_STEP_SUMMARY"
+              echo "> \`export_presets.cfg\` is missing or empty. Set \`imply-platform\` (e.g. \`Web\`) to generate a minimal preset and continue." >> "$GITHUB_STEP_SUMMARY"
+              exit 1
+            fi
+          fi
 
-                  # generate dynamic build matrix based on presets file
-                  awk_output=$(awk -F= -v repo_name="${REPO_NAME}" '
-                  BEGIN { printf "["; first=1 }
-                  /^[[:space:]]*name[[:space:]]*=/ { preset=$2; gsub(/^"|"$/, "", preset) }
-                  /^[[:space:]]*platform[[:space:]]*=/ { platform=$2; gsub(/^"|"$/, "", platform) }
-                  /^[[:space:]]*export_path[[:space:]]*=/ {
-                    path=$2; gsub(/^"|"$/, "", path)
-                    if (path == "") {
-                      path = (platform == "Linux") || (platform == "Linux/X11") ? repo_name ".x86_64" :
-                             (platform == "macOS") ? repo_name ".zip" :
-                             (platform == "Web") ? "index.html" :
-                             (platform == "Windows Desktop") ? repo_name ".exe" : ""
-                    }
-                    platform_dir = (platform == "Windows Desktop") ? "Windows" :
-                                   (platform == "Linux/X11") ? "Linux" : platform
-                    n = split(path, arr, "/")
-                    file = arr[n]
-                    if (platform == "Web") { file = "index.html" }
-                    printf "%s{\"preset\":\"%s\",\"target\":\"%s\",\"dir\":\"%s\",\"file\":\"%s\"}",
-                           (first ? "" : ","), preset, platform, platform_dir, file
-                    first=0
-                  }
-                  END { print "]" }' export_presets.cfg)
+          # generate dynamic build matrix based on presets file
+          awk_output=$(awk -F= -v repo_name="${REPO_NAME}" '
+          BEGIN { printf "["; first=1 }
+          /^[[:space:]]*name[[:space:]]*=/ { preset=$2; gsub(/^"|"$/, "", preset) }
+          /^[[:space:]]*platform[[:space:]]*=/ { platform=$2; gsub(/^"|"$/, "", platform) }
+          /^[[:space:]]*export_path[[:space:]]*=/ {
+            path=$2; gsub(/^"|"$/, "", path)
+            if (path == "") {
+              path = (platform == "Linux") || (platform == "Linux/X11") ? repo_name ".x86_64" :
+                     (platform == "macOS") ? repo_name ".zip" :
+                     (platform == "Web") ? "index.html" :
+                     (platform == "Windows Desktop") ? repo_name ".exe" : ""
+            }
+            platform_dir = (platform == "Windows Desktop") ? "Windows" :
+                           (platform == "Linux/X11") ? "Linux" : platform
+            n = split(path, arr, "/")
+            file = arr[n]
+            if (platform == "Web") { file = "index.html" }
+            printf "%s{\"preset\":\"%s\",\"target\":\"%s\",\"dir\":\"%s\",\"file\":\"%s\"}",
+                   (first ? "" : ","), preset, platform, platform_dir, file
+            first=0
+          }
+          END { print "]" }' export_presets.cfg)
 
-                  unknown_platforms=$(echo "$awk_output" | jq -r '.[] | .target | select(. != "Linux" and . != "Linux/X11" and . != "Windows Desktop" and . != "macOS" and . != "Web")' | sort -u)
-                  if [ -n "$unknown_platforms" ]; then
-                    echo "> [!CAUTION]" >> "$GITHUB_STEP_SUMMARY"
-                    echo "> Unknown export platform(s): $(echo "$unknown_platforms" | sed 's/^/`/; s/$/`/' | paste -sd, - | sed 's/,/, /g'). Supported: \`Linux\`, \`Linux/X11\`, \`Windows Desktop\`, \`macOS\`, \`Web\`." >> "$GITHUB_STEP_SUMMARY"
-                    exit 1
-                  fi
+          unknown_platforms=$(echo "$awk_output" | jq -r '.[] | .target | select(. != "Linux" and . != "Linux/X11" and . != "Windows Desktop" and . != "macOS" and . != "Web")' | sort -u)
+          if [ -n "$unknown_platforms" ]; then
+            echo "> [!CAUTION]" >> "$GITHUB_STEP_SUMMARY"
+            echo "> Unknown export platform(s): $(echo "$unknown_platforms" | sed 's/^/`/; s/$/`/' | paste -sd, - | sed 's/,/, /g'). Supported: \`Linux\`, \`Linux/X11\`, \`Windows Desktop\`, \`macOS\`, \`Web\`." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
 
-                  linux_found=$(echo "$awk_output" | jq 'any(.target == "Linux")')
-                  linux_x11_found=$(echo "$awk_output" | jq 'any(.target == "Linux/X11")')
-                  if [[ "$(echo "$awk_output" | jq 'any(.target == "Web")')" == "true" ]]; then
-                    echo "web=true" >> "$GITHUB_OUTPUT"
-                  else
-                    echo "web=false" >> "$GITHUB_OUTPUT"
-                  fi
+          linux_found=$(echo "$awk_output" | jq 'any(.target == "Linux")')
+          linux_x11_found=$(echo "$awk_output" | jq 'any(.target == "Linux/X11")')
+          if [[ "$(echo "$awk_output" | jq 'any(.target == "Web")')" == "true" ]]; then
+            echo "web=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "web=false" >> "$GITHUB_OUTPUT"
+          fi
 
-                  # warn if version < 4.3 and Linux/X11 not found but Linux found, and make it work
-                  if [[ "$(printf '%s\n' "${GODOT_VERSION}" "4.3" | sort -V | head -n1)" != "4.3" && "$linux_found" == "true" && "$linux_x11_found" == "false" ]]; then
-                      echo "> [!NOTE]" >> "$GITHUB_STEP_SUMMARY"
-                      echo "> \`Linux\` found and \`Linux/X11\` missing. Changed to \`Linux/X11\` for Godot < 4.3." >> "$GITHUB_STEP_SUMMARY"
-                      awk_output=$(echo "$awk_output" | jq -c 'map(if .target == "Linux" then .preset = (if .preset == "Linux" then "Linux/X11" else .preset end) | .target = "Linux/X11" else . end)')
-                      sed -i -e 's/name="Linux"/name="Linux\/X11"/g' -e 's/platform="Linux"/platform="Linux\/X11"/g' export_presets.cfg
-                      echo "modified=true" >> "$GITHUB_OUTPUT"
-                  fi
+          # warn if version < 4.3 and Linux/X11 not found but Linux found, and make it work
+          if [[ "$(printf '%s\n' "${GODOT_VERSION}" "4.3" | sort -V | head -n1)" != "4.3" && "$linux_found" == "true" && "$linux_x11_found" == "false" ]]; then
+              echo "> [!NOTE]" >> "$GITHUB_STEP_SUMMARY"
+              echo "> \`Linux\` found and \`Linux/X11\` missing. Changed to \`Linux/X11\` for Godot < 4.3." >> "$GITHUB_STEP_SUMMARY"
+              awk_output=$(echo "$awk_output" | jq -c 'map(if .target == "Linux" then .preset = (if .preset == "Linux" then "Linux/X11" else .preset end) | .target = "Linux/X11" else . end)')
+              sed -i -e 's/name="Linux"/name="Linux\/X11"/g' -e 's/platform="Linux"/platform="Linux\/X11"/g' export_presets.cfg
+              echo "modified=true" >> "$GITHUB_OUTPUT"
+          fi
 
-                  # warn if version >= 4.3 and Linux not found but Linux/X11 found, and make it work
-                  if [[ "$(printf '%s\n' "${GODOT_VERSION}" "4.3" | sort -V | head -n1)" == "4.3" && "$linux_found" == "false" && "$linux_x11_found" == "true" ]]; then
-                      echo "> [!NOTE]" >> "$GITHUB_STEP_SUMMARY"
-                      echo "> \`Linux/X11\` found and \`Linux\` missing. Changed to \`Linux\` for Godot >= 4.3." >> "$GITHUB_STEP_SUMMARY"
-                      awk_output=$(echo "$awk_output" | jq -c 'map(if .target == "Linux/X11" then .preset = (if .preset == "Linux/X11" then "Linux" else .preset end) | .target = "Linux" else . end)')
-                      sed -i -e 's/name="Linux\/X11"/name="Linux"/g' -e 's/platform="Linux\/X11"/platform="Linux"/g' export_presets.cfg
-                      echo "modified=true" >> "$GITHUB_OUTPUT"
-                  fi
+          # warn if version >= 4.3 and Linux not found but Linux/X11 found, and make it work
+          if [[ "$(printf '%s\n' "${GODOT_VERSION}" "4.3" | sort -V | head -n1)" == "4.3" && "$linux_found" == "false" && "$linux_x11_found" == "true" ]]; then
+              echo "> [!NOTE]" >> "$GITHUB_STEP_SUMMARY"
+              echo "> \`Linux/X11\` found and \`Linux\` missing. Changed to \`Linux\` for Godot >= 4.3." >> "$GITHUB_STEP_SUMMARY"
+              awk_output=$(echo "$awk_output" | jq -c 'map(if .target == "Linux/X11" then .preset = (if .preset == "Linux/X11" then "Linux" else .preset end) | .target = "Linux" else . end)')
+              sed -i -e 's/name="Linux\/X11"/name="Linux"/g' -e 's/platform="Linux\/X11"/platform="Linux"/g' export_presets.cfg
+              echo "modified=true" >> "$GITHUB_OUTPUT"
+          fi
 
-                  echo "### Gobot" >> "$GITHUB_STEP_SUMMARY"
-                  echo "> [!TIP]" >> "$GITHUB_STEP_SUMMARY"
-                  echo "> Building \`${GODOT_VERSION}\` for: $(echo "$awk_output" | jq -r 'map(.target) | join(", ")')" >> "$GITHUB_STEP_SUMMARY"
+          echo "### Gobot" >> "$GITHUB_STEP_SUMMARY"
+          echo "> [!TIP]" >> "$GITHUB_STEP_SUMMARY"
+          echo "> Building \`${GODOT_VERSION}\` for: $(echo "$awk_output" | jq -r 'map(.target) | join(", ")')" >> "$GITHUB_STEP_SUMMARY"
 
-                  echo "matrix=$awk_output" >> "$GITHUB_OUTPUT"
+          echo "matrix=$awk_output" >> "$GITHUB_OUTPUT"
 
-            - name: Upload
-              if: steps.parse.outputs.modified == 'true'
-              uses: actions/upload-artifact@v7
-              with:
-                  name: export_presets
-                  path: export_presets.cfg
+      - name: Upload
+        if: steps.parse.outputs.modified == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: export_presets
+          path: export_presets.cfg
 
-            - name: Setup Godot
-              uses: rakkarage/auto/.github/actions/setup-godot@v1
-              with:
-                  godot-version: ${{ env.GODOT_VERSION }}
-                  cache-mode: restore-and-save
+      - name: Setup Godot
+        uses: rakkarage/auto/.github/actions/setup-godot@v1
+        with:
+          godot-version: ${{ env.GODOT_VERSION }}
+          cache-mode: restore-and-save
 
-    Build: # Export the project for each target platform concurrently.
-        needs: [Setup]
-        runs-on: ubuntu-latest
-        permissions:
-            contents: read
-            actions: read
-        strategy:
-            matrix:
-                include: ${{ fromJson(needs.Setup.outputs.matrix) }}
+  Build: # Export the project for each target platform concurrently.
+    needs: [Setup]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      matrix:
+        include: ${{ fromJson(needs.Setup.outputs.matrix) }}
 
-        steps:
-            - name: Checkout
-              uses: actions/checkout@v7
-              with:
-                  submodules: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          submodules: true
 
-            - name: Download
-              if: needs.Setup.outputs.modified == 'true'
-              uses: actions/download-artifact@v8
-              with:
-                  name: export_presets
+      - name: Download
+        if: needs.Setup.outputs.modified == 'true'
+        uses: actions/download-artifact@v8
+        with:
+          name: export_presets
 
-            - name: Setup Godot
-              uses: rakkarage/auto/.github/actions/setup-godot@v1
-              with:
-                  godot-version: ${{ env.GODOT_VERSION }}
-                  cache-mode: restore-only
+      - name: Setup Godot
+        uses: rakkarage/auto/.github/actions/setup-godot@v1
+        with:
+          godot-version: ${{ env.GODOT_VERSION }}
+          cache-mode: restore-only
 
-            - name: Import
-              run: ./godot --headless --verbose --editor --quit
+      - name: Import
+        run: ./godot --headless --verbose --editor --quit
 
-            - name: Export
-              run: |
-                  mkdir -p "build/${{ matrix.dir }}"
-                  ./godot --headless --verbose --export-release "${{ matrix.preset }}" "build/${{ matrix.dir }}/${{ matrix.file }}"
+      - name: Export
+        run: |
+          mkdir -p "build/${{ matrix.dir }}"
+          ./godot --headless --verbose --export-release "${{ matrix.preset }}" "build/${{ matrix.dir }}/${{ matrix.file }}"
 
-            - name: Upload Web
-              if: matrix.target == 'Web'
-              uses: actions/upload-pages-artifact@v5
-              with:
-                  name: ${{ env.REPO_NAME }}_${{ matrix.dir }}_Godot_${{ env.GODOT_VERSION }}
-                  path: build/${{ matrix.dir }}
+      - name: Upload Web
+        if: matrix.target == 'Web'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          name: ${{ env.REPO_NAME }}_${{ matrix.dir }}_Godot_${{ env.GODOT_VERSION }}
+          path: build/${{ matrix.dir }}
 
-            - name: Upload Not Web
-              if: matrix.target != 'Web'
-              uses: actions/upload-artifact@v7
-              with:
-                  name: ${{ env.REPO_NAME }}_${{ matrix.dir }}_Godot_${{ env.GODOT_VERSION }}
-                  path: build/${{ matrix.dir }}
+      - name: Upload Not Web
+        if: matrix.target != 'Web'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.REPO_NAME }}_${{ matrix.dir }}_Godot_${{ env.GODOT_VERSION }}
+          path: build/${{ matrix.dir }}
 
-    Cleanup: # Delete temporary export preset artifact after all builds finish.
-        needs: [Setup, Build]
-        if: always() && needs.Setup.result == 'success' && needs.Setup.outputs.modified == 'true'
-        runs-on: ubuntu-latest
-        steps:
-            - name: Delete
-              uses: geekyeggo/delete-artifact@v6
-              with:
-                  name: export_presets
+  Cleanup: # Delete temporary export preset artifact after all builds finish.
+    needs: [Setup, Build]
+    if: always() && needs.Setup.result == 'success' && needs.Setup.outputs.modified == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete
+        uses: geekyeggo/delete-artifact@v6
+        with:
+          name: export_presets
 
-    Deploy: # Deploy web build to Pages after optionally deleting old Pages deployments.
-        needs: [Setup, Build]
-        if: needs.Setup.outputs.web == 'true' && inputs.environment != ''
-        runs-on: ubuntu-latest
-        permissions:
-            pages: write
-            id-token: write
-            deployments: write
-        environment:
-            name: ${{ inputs.environment }}
-            url: ${{ steps.deploy.outputs.page_url }}
+  Deploy: # Deploy web build to Pages after optionally deleting old Pages deployments.
+    needs: [Setup, Build]
+    if: needs.Setup.outputs.web == 'true' && inputs.environment != ''
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+      deployments: write
+    environment:
+      name: ${{ inputs.environment }}
+      url: ${{ steps.deploy.outputs.page_url }}
 
-        steps:
-            - name: Delete
-              if: inputs.delete-old-pages
-              uses: strumwolf/delete-deployment-environment@v4
-              with:
-                  token: ${{ secrets.GITHUB_TOKEN }}
-                  environment: ${{ inputs.environment }}
-                  onlyRemoveDeployments: true
+    steps:
+      - name: Delete
+        if: inputs.delete-old-pages
+        uses: strumwolf/delete-deployment-environment@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          environment: ${{ inputs.environment }}
+          onlyRemoveDeployments: true
 
-            - name: Configure
-              uses: actions/configure-pages@v6
+      - name: Configure
+        uses: actions/configure-pages@v6
 
-            - name: Deploy
-              id: deploy
-              uses: actions/deploy-pages@v5
-              with:
-                  artifact_name: ${{ env.REPO_NAME }}_Web_Godot_${{ env.GODOT_VERSION }}
+      - name: Deploy
+        id: deploy
+        uses: actions/deploy-pages@v5
+        with:
+          artifact_name: ${{ env.REPO_NAME }}_Web_Godot_${{ env.GODOT_VERSION }}
 
-            - name: Display
-              run: |
-                  echo "> [!TIP]" >> "$GITHUB_STEP_SUMMARY"
-                  echo "> Deployed to: [${{ steps.deploy.outputs.page_url }}](${{ steps.deploy.outputs.page_url }})" >> "$GITHUB_STEP_SUMMARY"
+      - name: Display
+        run: |
+          echo "> [!TIP]" >> "$GITHUB_STEP_SUMMARY"
+          echo "> Deployed to: [${{ steps.deploy.outputs.page_url }}](${{ steps.deploy.outputs.page_url }})" >> "$GITHUB_STEP_SUMMARY"
