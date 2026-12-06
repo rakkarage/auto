@@ -33,7 +33,7 @@ jobs:
         runs-on: ubuntu-latest
         permissions:
             contents: read
-            actions: write
+            actions: read
         outputs:
             matrix: ${{ steps.parse.outputs.matrix }}
             modified: ${{ steps.parse.outputs.modified }}
