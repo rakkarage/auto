@@ -168,7 +168,7 @@ jobs:
                   path: export_presets.cfg
 
             - name: Setup Godot
-              uses: rakkarage/auto/.github/actions/godot@v1
+              uses: rakkarage/auto/.github/actions/setup-godot@v1
               with:
                   godot-version: ${{ env.GODOT_VERSION }}
                   cache-mode: save
