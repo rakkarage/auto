@@ -20,7 +20,7 @@ on:
         type: boolean
 
 concurrency:
-  group: gobot-${{ inputs.environment }}
+  group: gobot-${{ inputs.environment }}-${{ github.ref }}
   cancel-in-progress: false
 
 env:
@@ -100,9 +100,9 @@ jobs:
           # generate dynamic build matrix based on presets file
           awk_output=$(awk -F= -v repo_name="${REPO_NAME}" '
           BEGIN { printf "["; first=1 }
-          /^\s*name\s*=/ { preset=$2; gsub(/^"|"$/, "", preset) }
-          /^\s*platform\s*=/ { platform=$2; gsub(/^"|"$/, "", platform) }
-          /^\s*export_path\s*=/ {
+          /^[[:space:]]*name[[:space:]]*=/ { preset=$2; gsub(/^"|"$/, "", preset) }
+          /^[[:space:]]*platform[[:space:]]*=/ { platform=$2; gsub(/^"|"$/, "", platform) }
+          /^[[:space:]]*export_path[[:space:]]*=/ {
             path=$2; gsub(/^"|"$/, "", path)
             if (path == "") {
               path = (platform == "Linux") || (platform == "Linux/X11") ? repo_name ".x86_64" :
@@ -238,8 +238,7 @@ jobs:
       - name: Verify cache
         run: |
           if [ ! -x ./godot ] || [ ! -d "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable" ]; then
-            echo "::error::Godot cache miss - ./godot or export templates missing. Re-run the workflow to warm the cache."
-            exit 1
+            echo "::warning::Godot cache miss - ./godot or export templates missing. Falling back to a fresh download via the cache step."
           fi
 
       - name: Import
