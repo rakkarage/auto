@@ -1,0 +1,29 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Tag: show v1",
+      "type": "shell",
+      "command": "git show --no-patch --oneline v1 && echo '---' && git ls-remote --tags origin v1",
+      "problemMatcher": []
+    },
+    {
+      "label": "Tag: move v1 to HEAD (local)",
+      "type": "shell",
+      "command": "git tag -f v1 && git show --no-patch --oneline v1",
+      "problemMatcher": []
+    },
+    {
+      "label": "Tag: push v1 (force, remote)",
+      "type": "shell",
+      "command": "git push origin v1 --force",
+      "problemMatcher": []
+    },
+    {
+      "label": "Tag: move v1 to HEAD and push (force)",
+      "type": "shell",
+      "command": "git tag -f v1 && git push origin v1 --force && git show --no-patch --oneline v1",
+      "problemMatcher": []
+    }
+  ]
+}
