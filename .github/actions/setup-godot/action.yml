@@ -6,8 +6,8 @@ inputs:
     description: Godot version to install (e.g. 4.7)
     required: true
   cache-mode:
-    description: "save = restore and save the cache (Setup job); restore = restore only (Build job)"
-    default: restore
+    description: "restore-and-save = restore and save the cache (Setup job); restore-only = restore only (Build job)"
+    default: restore-only
 
 runs:
   using: composite
@@ -85,7 +85,7 @@ runs:
 
     - name: Save cache
       id: godot-cache-save
-      if: inputs.cache-mode == 'save' && steps.godot-cache-restore.outputs.cache-hit != 'true'
+      if: inputs.cache-mode == 'restore-and-save' && steps.godot-cache-restore.outputs.cache-hit != 'true'
       uses: actions/cache/save@v6
       with:
         path: |
