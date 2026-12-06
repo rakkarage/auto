@@ -1,0 +1,72 @@
+name: Setup Godot
+description: Fetch, verify and cache the Godot editor and export templates.
+
+inputs:
+  godot-version:
+    description: Godot version to install (e.g. 4.7)
+    required: true
+  cache-mode:
+    description: "save = restore and save the cache (Setup job); restore = restore only (Build job)"
+    required: true
+    default: restore
+
+runs:
+  using: composite
+  steps:
+    - name: Cache
+      id: godot-cache
+      if: inputs.cache-mode == 'save'
+      uses: actions/cache@v6
+      with:
+        path: |
+          ./godot
+          ~/.local/share/godot/export_templates/${{ inputs.godot-version }}.stable
+        key: ${{ runner.os }}_Godot_${{ inputs.godot-version }}_v2
+
+    - name: Restore cache
+      id: godot-cache
+      if: inputs.cache-mode == 'restore'
+      uses: actions/cache/restore@v6
+      with:
+        path: |
+          ./godot
+          ~/.local/share/godot/export_templates/${{ inputs.godot-version }}.stable
+        key: ${{ runner.os }}_Godot_${{ inputs.godot-version }}_v2
+
+    - name: Download Godot
+      if: steps.godot-cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        GODOT_VERSION: ${{ inputs.godot-version }}
+      run: |
+        set -euo pipefail
+        base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+        editor="Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+        templates="Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+
+        curl -fsSL --retry 3 --retry-delay 5 -o SHA512-SUMS.txt "$base/SHA512-SUMS.txt"
+        curl -fsSL --retry 3 --retry-delay 5 -o "$editor" "$base/$editor"
+        curl -fsSL --retry 3 --retry-delay 5 -o "$templates" "$base/$templates"
+
+        awk -v f="$editor" '$2 == f || $2 == "*" f' SHA512-SUMS.txt > checksums.txt
+        awk -v f="$templates" '$2 == f || $2 == "*" f' SHA512-SUMS.txt >> checksums.txt
+        [ "$(wc -l < checksums.txt)" -eq 2 ] || { echo "::error::Missing expected checksums in SHA512-SUMS.txt"; exit 1; }
+        sha512sum -c checksums.txt
+
+        unzip -tq "$editor"
+
+        unzip -q "$editor"
+        mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" godot
+        chmod +x godot
+
+        # Extract only the release templates the supported platforms need: 301 MB
+        # instead of 2.1 GB. Add the debug variants if you ever add --export-debug.
+        mkdir -p "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+        unzip -oq "$templates" \
+          'templates/linux_release.x86_64' \
+          'templates/windows_release_x86_64.exe' \
+          'templates/macos.zip' \
+          'templates/web_release.zip' \
+          'templates/version.txt'
+        mv templates/* "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/"
+        rmdir templates
