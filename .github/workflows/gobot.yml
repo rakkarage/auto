@@ -114,6 +114,7 @@ jobs:
                            (platform == "Linux/X11") ? "Linux" : platform
             n = split(path, arr, "/")
             file = arr[n]
+            if (platform == "Web") { file = "index.html" }
             printf "%s{\"preset\":\"%s\",\"target\":\"%s\",\"dir\":\"%s\",\"file\":\"%s\"}",
                    (first ? "" : ","), preset, platform, platform_dir, file
             first=0
