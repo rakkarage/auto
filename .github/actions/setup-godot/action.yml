@@ -21,7 +21,7 @@ runs:
           ~/.local/share/godot/export_templates/${{ inputs.godot-version }}.stable
         # No restore-keys: cache-hit is only 'true' on an exact match, so a miss
         # reliably means we must download. Adding restore-keys would break that.
-        key: ${{ runner.os }}_Godot_${{ inputs.godot-version }}_v2
+        key: ${{ runner.os }}_Godot_${{ inputs.godot-version }}_v3
 
     - name: Download Godot
       if: steps.godot-cache-restore.outputs.cache-hit != 'true'
@@ -52,15 +52,30 @@ runs:
 
         # Extract only the release templates the supported platforms need: 301 MB
         # instead of 2.1 GB. Add the debug variants if you ever add --export-debug.
-        # This list is part of the cache contents: if you change it, bump the _v2
+        # This list is part of the cache contents: if you change it, bump the _v3
         # suffix in the cache key (both restore and save steps) or warm caches
         # will keep serving the old template set.
         mkdir -p "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+
+        # Godot 4.3+ renamed web templates (nothreads/threads variants).
+        web_templates=(
+          'templates/web_nothreads_release.zip'
+          'templates/web_nothreads_debug.zip'
+          'templates/web_release.zip'
+          'templates/web_debug.zip'
+        )
+        if [[ "$(printf '%s\n' "${GODOT_VERSION}" "4.3" | sort -V | head -n1)" != "4.3" ]]; then
+          web_templates=(
+            'templates/web_release.zip'
+            'templates/web_debug.zip'
+          )
+        fi
+
         unzip -oq "$templates" \
           'templates/linux_release.x86_64' \
           'templates/windows_release_x86_64.exe' \
           'templates/macos.zip' \
-          'templates/web_release.zip' \
+          "${web_templates[@]}" \
           'templates/version.txt'
         mv templates/* "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/"
         rmdir templates
@@ -76,4 +91,4 @@ runs:
         path: |
           ./godot
           ~/.local/share/godot/export_templates/${{ inputs.godot-version }}.stable
-        key: ${{ runner.os }}_Godot_${{ inputs.godot-version }}_v2
+        key: ${{ runner.os }}_Godot_${{ inputs.godot-version }}_v3
