@@ -1,66 +1,34 @@
 # Gobot
 
-This workflow is designed to automate the process of building and deploying Godot projects.
-
-## Features
-
-- Caches verified Godot and export templates, so only downloads once.
-- Parses build settings from `export_presets.cfg` to generates a custom strategy matrix to run all builds concurrently.
-  - Do not need to set file names or paths just have the platform present in the file.
-  - Will use your file and extension names if set. Except web which will use `index.html` to deploy correctly.
-  - If have wrong `Linux`/`Linux/X11` platform name for supplied version in `export_presets.cfg`, will rewrite it.
-  - Uses the export preset's `name` (as `preset`) for the export, so presets that were renamed (e.g. `name="Windows"` with platform `Windows Desktop`) still export correctly.
-- Deploys web artifact to the repository GitHub Pages environment.
-  - Optionally deletes old repository GitHub Pages deployments.
-  - This only really works with Godot >= 4.3 (and some 3.x versions for a while)
-
-> [!WARNING]
-> Old repository GitHub Pages deployments can be deleted.
-
-## Workflow Overview
-
-Setup parses `export_presets.cfg` and generates a build matrix entry for each preset:
-
-| `preset` | `target` | `dir` | `file` |
-| --- | --- | --- | --- |
-| `Windows` | `Windows Desktop` | `Windows` | `MyGame.exe` |
-| `Linux` | `Linux` | `Linux` | `MyGame.x86_64` |
-| `Web` | `Web` | `Web` | `index.html` |
-
-- `preset` is the export preset name (from the preset's `name` field) that `--export-release` matches against, while `target` is the platform the preset belongs to. Godot treats these as independent fields, so a preset renamed to e.g. `name="Windows"` (with platform `Windows Desktop`) exports via `--export-release "Windows"`.
-
-Build runs one job per entry and exports to `build/<dir>/<file>` with the preset name.
-
-## Inputs
-
-- `godot-version`: Godot version to build with (default: `4.7`).
-- `imply-platform`: Platform to imply if `export_presets.cfg` is missing or empty (default: `Web`).
-- `environment`: GitHub Pages environment for the web deploy.
-- `delete-old-pages`: Delete previous Pages deployments before deploying.
-
-## Jobs
-
-- **Setup**
-  - Analyze input to generate a dynamic build matrix, and cache verified Godot and export templates.
-- **Build**
-  - Export the project for each target platform concurrently.
-- **Cleanup**
-  - Delete the temporary export preset artifact after builds finish.
-- **Deploy**
-  - Deploy web build to Pages after optionally deleting old Pages deployments.
+Build and deploy Godot projects with GitHub Actions.
 
 ## Usage
 
-Ensure build platforms are defined in `export_presets.cfg`. If it's missing or empty, a minimal `Web` preset is implied by default (set `imply-platform` to change the platform, or empty to fail).
+1. **Copy** [`gobot-go.yml`](.github/workflows/gobot-go.yml) to your project's `.github/workflows/`, **or write** `.github/workflows/gobot-go.yml` with:
 
-If you have a web build, enable `Build and Deployment from GitHub Actions` in repo/settings/pages.
+```yaml
+name: Gobot
+on: workflow_dispatch
 
-To use the workflow, call it from another workflow using (for example) the `workflow_dispatch` event and provide the inputs:
+permissions:
+  pages: write
+  id-token: write
+  deployments: write
 
-Files:
+jobs:
+  Gobot:
+    uses: rakkarage/auto/.github/workflows/gobot.yml@v1
+```
 
-- `gobot.yml`: This is the **reusable** or **called** workflow. You can leave this file here or copy it anywhere.
-- `gobot-go.yml`: This is the **calling** or **caller** workflow. This is the file you would use in your project's `.github/workflows` directory to call the reusable `gobot.yml` workflow.
+That's it. Run it from the **Actions** tab.
+
+- Define your export platforms in `export_presets.cfg`. If it's missing, Gobot implies a minimal `Web` preset by default.
+- For a web build, enable **Build and deployment from GitHub Actions** in `Settings > Pages`.
+
+> [!NOTE]
+> Pin to `@v1` for the latest compatible v1 release, `@v1.x.y` for an exact version, or a commit SHA for maximum reproducibility. `@main` tracks the latest development state and may include breaking changes.
+
+### With inputs
 
 ```yaml
 name: Gobot
@@ -91,7 +59,6 @@ permissions:
 
 jobs:
   Gobot:
-    # https://github.com/rakkarage/auto/blob/v1/.github/workflows/gobot.yml
     uses: rakkarage/auto/.github/workflows/gobot.yml@v1
     with:
       godot-version: ${{ inputs.godot-version }}
@@ -100,8 +67,51 @@ jobs:
       delete-old-pages: ${{ inputs.delete-old-pages }}
 ```
 
-> [!NOTE]
-> Pin to `@v1` for the latest compatible v1 release, `@v1.x.y` for an exact version, or a commit SHA for maximum reproducibility. `@main` tracks the latest development state and may include breaking changes.
+## Inputs
+
+- `godot-version`: Godot version to build with (default: `4.7`).
+- `imply-platform`: Platform to imply if `export_presets.cfg` is missing or empty (default: `Web`).
+- `environment`: GitHub Pages environment for the web deploy.
+- `delete-old-pages`: Delete previous Pages deployments before deploying.
+
+> [!WARNING]
+> `delete-old-pages` removes previous Pages deployments.
+
+## Features
+
+- Caches verified Godot and export templates, so they only download once.
+- Parses `export_presets.cfg` and generates a build matrix to export all presets concurrently.
+- No need to hardcode file names or paths; the platform just needs to be present in the preset.
+- Uses your configured file names and extensions (web exports as `index.html` for Pages).
+- Uses the preset's `name` for `--export-release`, so renamed presets still export correctly.
+- Fixes mismatched `Linux` / `Linux/X11` platform names for the selected Godot version when needed.
+- Deploys web builds to GitHub Pages, with optional cleanup of old deployments.
+
+## How it works
+
+Setup parses `export_presets.cfg` and generates a build matrix entry for each preset:
+
+| `preset` | `target` | `dir` | `file` |
+| --- | --- | --- | --- |
+| `Windows` | `Windows Desktop` | `Windows` | `MyGame.exe` |
+| `Linux` | `Linux` | `Linux` | `MyGame.x86_64` |
+| `Web` | `Web` | `Web` | `index.html` |
+
+- `preset` is the export preset name passed to `--export-release`. `target` is the platform the preset belongs to. These are independent, so a preset named `Windows` on the `Windows Desktop` platform exports correctly.
+
+Build runs one job per entry and exports to `build/<dir>/<file>`.
+
+## Jobs
+
+- **Setup** — Parse presets, generate the build matrix, and cache Godot + export templates.
+- **Build** — Export each target platform concurrently.
+- **Cleanup** — Delete the temporary export preset artifact after builds finish.
+- **Deploy** — Deploy the web build to Pages (optionally deleting old deployments first).
+
+## Workflow files
+
+- `gobot.yml`: the reusable (**called**) workflow. Keep it here or copy it anywhere.
+- `gobot-go.yml`: an example caller workflow you can copy into your project's `.github/workflows/`.
 
 ## Screenshots
 
