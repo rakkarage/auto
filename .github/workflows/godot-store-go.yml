@@ -1,0 +1,20 @@
+name: Godot Store
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release Tag
+        default: ""
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  Godot-Store:
+    # https://github.com/rakkarage/auto/blob/v1/.github/workflows/godot-store.yml
+    uses: rakkarage/auto/.github/workflows/godot-store.yml@v1
+    with:
+      tag: ${{ inputs.tag }}

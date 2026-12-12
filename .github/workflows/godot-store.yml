@@ -1,0 +1,68 @@
+name: Godot Store
+on:
+  workflow_call:
+    inputs:
+      addon-path:
+        description: Addon Path
+        default: addons/${{ github.event.repository.name }}
+        type: string
+      name:
+        description: Zip Name
+        default: ${{ github.event.repository.name }}
+        type: string
+      tag:
+        description: Release Tag
+        default: ""
+        type: string
+
+jobs:
+  Package:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Package
+        run: |
+          set -euo pipefail
+          addon_path="${{ inputs.addon-path }}"
+          addon_path="${addon_path%/}"
+          if [ ! -d "$addon_path" ]; then
+            echo "::error::Addon path not found: $addon_path"
+            exit 1
+          fi
+          rm -rf dist staging
+          mkdir -p dist staging
+          git archive HEAD -- "$addon_path" | tar -x -C staging
+          (cd staging && zip -rq "../dist/${{ inputs.name }}.zip" .)
+          echo "### Godot Store" >> "$GITHUB_STEP_SUMMARY"
+          echo "> [!TIP]" >> "$GITHUB_STEP_SUMMARY"
+          echo "> Packaged \`$addon_path\` as \`${{ inputs.name }}.zip\`." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ inputs.name }}
+          path: staging
+
+      - name: Release
+        if: github.event_name == 'release' || github.event_name == 'workflow_dispatch' || inputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${{ inputs.tag }}"
+          if [ -z "$tag" ]; then
+            tag="${{ github.event.release.tag_name || '' }}"
+          fi
+          if [ -z "$tag" ]; then
+            tag=$(gh release view --json tagName -q .tagName 2>/dev/null || true)
+          fi
+          if [ -z "$tag" ]; then
+            echo "::warning::No release tag found; skipping release upload."
+            exit 0
+          fi
+          gh release upload "$tag" "dist/${{ inputs.name }}.zip" --clobber
+          echo "> Uploaded to release \`$tag\`." >> "$GITHUB_STEP_SUMMARY"
