@@ -11,6 +11,8 @@ name: Gobot
 on: workflow_dispatch
 
 permissions:
+  contents: read
+  actions: write
   pages: write
   id-token: write
   deployments: write
@@ -53,6 +55,8 @@ on:
         type: boolean
 
 permissions:
+  contents: read
+  actions: write
   pages: write
   id-token: write
   deployments: write

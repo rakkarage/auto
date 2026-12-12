@@ -33,7 +33,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      actions: read
+      actions: write
     outputs:
       matrix: ${{ steps.parse.outputs.matrix }}
       modified: ${{ steps.parse.outputs.modified }}
@@ -224,6 +224,8 @@ jobs:
     needs: [Setup, Build]
     if: always() && needs.Setup.result == 'success' && needs.Setup.outputs.modified == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      actions: write
     steps:
       - name: Delete
         uses: geekyeggo/delete-artifact@v6
@@ -247,7 +249,7 @@ jobs:
         if: inputs.delete-old-pages
         uses: strumwolf/delete-deployment-environment@v4
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
+          token: ${{ github.token }}
           environment: ${{ inputs.environment }}
           onlyRemoveDeployments: true
 
